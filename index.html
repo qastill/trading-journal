@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Jurnal Trading — Kalender P/L</title>
+<style>
+  :root{
+    --bg:#0b0e11; --surface:#161a1e; --surface2:#1e242b; --line:#2a313a;
+    --ink:#eaecef; --muted:#848e9c; --faint:#5a626d;
+    --green:#16c784; --red:#ea3943; --accent:#f0b90b;
+    --greenbg:rgba(22,199,132,.16); --redbg:rgba(234,57,67,.16);
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --r:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:15px;line-height:1.45;padding-bottom:40px}
+  .wrap{max-width:540px;margin:0 auto;padding:16px 14px}
+  h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .mono{font-family:var(--mono)}
+  .pos{color:var(--green)} .neg{color:var(--red)} .neu{color:var(--muted)}
+
+  /* header */
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .curtoggle{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .curtoggle button{background:none;border:0;color:var(--muted);font-family:var(--mono);font-size:12px;
+    padding:7px 10px;cursor:pointer}
+  .curtoggle button.on{background:var(--surface2);color:var(--accent)}
+
+  /* summary */
+  .net{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:12px}
+  .net .lbl{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .net .big{font-family:var(--mono);font-size:30px;font-weight:700;line-height:1.1;margin-top:3px}
+  .net .alltime{color:var(--muted);font-size:12px;margin-top:6px;font-family:var(--mono)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 8px;text-align:center}
+  .stat .k{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+  .stat .v{font-family:var(--mono);font-size:15px;font-weight:700;margin-top:3px}
+
+  /* month nav */
+  .mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .mnav button{background:var(--surface);border:1px solid var(--line);color:var(--ink);
+    width:38px;height:38px;border-radius:10px;font-size:18px;cursor:pointer;display:grid;place-items:center}
+  .mnav .month{font-weight:700;font-size:16px}
+  .mnav .month small{display:block;color:var(--muted);font-size:11px;font-weight:400;text-align:center;font-family:var(--mono)}
+
+  /* calendar */
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:5px}
+  .dow div{text-align:center;color:var(--faint);font-size:11px;font-family:var(--mono);text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cell{aspect-ratio:1/1;background:var(--surface);border:1px solid var(--line);border-radius:11px;
+    padding:5px 5px 4px;position:relative;cursor:pointer;display:flex;flex-direction:column;overflow:hidden}
+  .cell.empty{background:transparent;border-color:transparent;cursor:default}
+  .cell .d{font-size:11px;color:var(--muted);font-family:var(--mono);line-height:1}
+  .cell.today{border-color:var(--accent)}
+  .cell.today .d{color:var(--accent);font-weight:700}
+  .cell .pl{margin-top:auto;font-family:var(--mono);font-size:12px;font-weight:700;text-align:right;line-height:1.05}
+  .cell.win{background:var(--greenbg);border-color:rgba(22,199,132,.35)}
+  .cell.loss{background:var(--redbg);border-color:rgba(234,57,67,.35)}
+  .cell .plan{position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+  /* equity sparkline */
+  .equity{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-top:14px}
+  .equity .lbl{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+  .equity svg{width:100%;height:56px;display:block}
+
+  /* footer actions */
+  .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .acts button{flex:1;min-width:90px;background:var(--surface);border:1px solid var(--line);color:var(--muted);
+    border-radius:10px;padding:10px;font-size:12px;cursor:pointer;font-family:var(--mono)}
+  .acts button:active{background:var(--surface2)}
+
+  /* bottom sheet */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;max-width:540px;margin:0 auto;background:var(--surface);
+    border-top-left-radius:20px;border-top-right-radius:20px;border:1px solid var(--line);border-bottom:0;
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .25s;z-index:11}
+  .sheet.on{transform:translateY(0)}
+  .sheet h3{margin:0 0 2px;font-size:16px}
+  .sheet .dsub{color:var(--muted);font-size:12px;font-family:var(--mono);margin-bottom:14px}
+  .seg{display:flex;gap:8px;margin-bottom:12px}
+  .seg button{flex:1;background:var(--surface2);border:1px solid var(--line);color:var(--muted);
+    border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}
+  .seg button.win.on{background:var(--greenbg);border-color:var(--green);color:var(--green)}
+  .seg button.loss.on{background:var(--redbg);border-color:var(--red);color:var(--red)}
+  .field{margin-bottom:12px}
+  .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+  .amtwrap{display:flex;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+  .amtwrap .cur{color:var(--muted);font-family:var(--mono);font-size:15px}
+  .amtwrap input{flex:1;background:none;border:0;color:var(--ink);font-family:var(--mono);font-size:20px;
+    padding:12px 8px;outline:none;width:100%}
+  .field input.note{width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);padding:11px 12px;font-size:14px;outline:none}
+  .plan-row{display:flex;align-items:center;gap:10px;margin-bottom:16px;cursor:pointer;user-select:none}
+  .plan-box{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;flex:none}
+  .plan-row.on .plan-box{background:var(--accent);border-color:var(--accent)}
+  .plan-box svg{width:14px;height:14px;stroke:#0b0e11;stroke-width:3;fill:none;display:none}
+  .plan-row.on .plan-box svg{display:block}
+  .plan-row .t{font-size:14px;color:var(--ink)}
+  .sheetbtns{display:flex;gap:8px}
+  .sheetbtns button{flex:1;border-radius:11px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid var(--line)}
+  .btn-save{background:var(--accent);border-color:var(--accent);color:#0b0e11}
+  .btn-del{background:none;color:var(--red);border-color:rgba(234,57,67,.4);flex:0 0 auto;padding:13px 16px}
+  .empty-state{color:var(--faint);font-size:13px;text-align:center;padding:8px}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Jurnal Trading</h1>
+      <div class="sub">Rekap profit &amp; loss harian</div>
+    </div>
+    <div class="curtoggle" id="curtoggle">
+      <button data-cur="USD" class="on">USD</button>
+      <button data-cur="IDR">IDR</button>
+    </div>
+  </div>
+
+  <div class="net">
+    <div class="lbl">Net P/L bulan ini</div>
+    <div class="big mono" id="netMonth">—</div>
+    <div class="alltime" id="netAll"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">Win rate</div><div class="v" id="sWin">—</div></div>
+    <div class="stat"><div class="k">Hari</div><div class="v" id="sDays">—</div></div>
+    <div class="stat"><div class="k">Terbaik</div><div class="v pos" id="sBest">—</div></div>
+    <div class="stat"><div class="k">Terburuk</div><div class="v neg" id="sWorst">—</div></div>
+  </div>
+
+  <div class="mnav">
+    <button onclick="moveMonth(-1)" aria-label="Bulan sebelumnya">‹</button>
+    <div class="month" id="monthLabel"></div>
+    <button onclick="moveMonth(1)" aria-label="Bulan berikutnya">›</button>
+  </div>
+
+  <div class="dow"><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div><div>Min</div></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="equity">
+    <div class="lbl">Kurva ekuitas (kumulatif bulan ini)</div>
+    <svg id="spark" viewBox="0 0 300 56" preserveAspectRatio="none"></svg>
+  </div>
+
+  <div class="acts">
+    <button onclick="backup()">⬇ Backup</button>
+    <button onclick="document.getElementById('restoreInput').click()">⬆ Restore</button>
+    <button onclick="resetAll()">Reset</button>
+  </div>
+  <input type="file" id="restoreInput" accept="application/json" onchange="restore(event)">
+</div>
+
+<!-- bottom sheet -->
+<div class="scrim" id="scrim" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <h3 id="sheetTitle">Catat hari ini</h3>
+  <div class="dsub" id="sheetDate"></div>
+  <div class="seg" id="seg">
+    <button class="win on" data-side="win" onclick="setSide('win')">Profit</button>
+    <button class="loss" data-side="loss" onclick="setSide('loss')">Loss</button>
+  </div>
+  <div class="field">
+    <label>Jumlah</label>
+    <div class="amtwrap"><span class="cur" id="curSym">$</span><input id="amt" type="number" inputmode="decimal" placeholder="0" step="any"></div>
+  </div>
+  <div class="field">
+    <label>Catatan (opsional)</label>
+    <input class="note" id="note" type="text" placeholder="mis. BTC long, sweep low, TP kena">
+  </div>
+  <div class="plan-row" id="planRow" onclick="togglePlan()">
+    <span class="plan-box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 6"/></svg></span>
+    <span class="t">Sesuai rencana (TP/SL preset, 1 trade)</span>
+  </div>
+  <div class="sheetbtns">
+    <button class="btn-del" id="btnDel" onclick="deleteEntry()" style="display:none">Hapus</button>
+    <button class="btn-save" onclick="saveEntry()">Simpan</button>
+  </div>
+</div>
+
+<script>
+/* ---------- storage (localStorage + fallback) ---------- */
+var mem={};
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return mem[k]||null;}}
+function lsSet(k,v){mem[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
+
+var STATE={entries:{},cur:"USD"};
+(function load(){
+  var raw=lsGet("trade_journal");
+  if(raw){try{var p=JSON.parse(raw);STATE.entries=p.entries||{};STATE.cur=p.cur||"USD";}catch(e){}}
+})();
+function save(){lsSet("trade_journal",JSON.stringify(STATE));}
+
+/* ---------- date helpers ---------- */
+var MONTHS=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+var now=new Date();
+var viewY=now.getFullYear(), viewM=now.getMonth();
+function key(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");}
+function todayKey(){return key(now.getFullYear(),now.getMonth(),now.getDate());}
+
+/* ---------- formatting ---------- */
+function fmt(n){
+  var neg=n<0, a=Math.abs(n), s;
+  if(STATE.cur==="IDR"){s="Rp "+Math.round(a).toLocaleString("id-ID");}
+  else{s="$"+a.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
+  return (neg?"−":"")+s;
+}
+function fmtSigned(n){return (n>0?"+":n<0?"":"")+fmt(n).replace("−","−");}
+function abbr(n){
+  var neg=n<0,a=Math.abs(n),u="";
+  if(a>=1e9){a/=1e9;u="B";}else if(a>=1e6){a/=1e6;u="M";}else if(a>=1e3){a/=1e3;u="K";}
+  var str=u?(a>=100?Math.round(a):a.toFixed(1).replace(/\.0$/,""))+u:Math.round(a).toString();
+  return (n>0?"+":n<0?"−":"")+str;
+}
+
+/* ---------- render ---------- */
+function render(){
+  document.getElementById("monthLabel").innerHTML=MONTHS[viewM]+" "+viewY+"<small id='mdays'></small>";
+  // currency toggle
+  document.querySelectorAll("#curtoggle button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-cur")===STATE.cur);});
+  document.getElementById("curSym").textContent=STATE.cur==="IDR"?"Rp":"$";
+
+  // calendar
+  var grid=document.getElementById("grid");grid.innerHTML="";
+  var first=new Date(viewY,viewM,1);
+  var startDow=(first.getDay()+6)%7; // Monday=0
+  var days=new Date(viewY,viewM+1,0).getDate();
+  for(var i=0;i<startDow;i++){var e=document.createElement("div");e.className="cell empty";grid.appendChild(e);}
+  var tk=todayKey();
+  for(var d=1;d<=days;d++){
+    var k=key(viewY,viewM,d);
+    var ent=STATE.entries[k];
+    var cell=document.createElement("div");
+    cell.className="cell"+(ent?(ent.pl>=0?" win":" loss"):"")+(k===tk?" today":"");
+    cell.onclick=(function(kk){return function(){openSheet(kk);};})(k);
+    var html='<div class="d">'+d+'</div>';
+    if(ent&&ent.plan)html+='<span class="plan"></span>';
+    if(ent)html+='<div class="pl '+(ent.pl>=0?"pos":"neg")+'">'+abbr(ent.pl)+'</div>';
+    cell.innerHTML=html;
+    grid.appendChild(cell);
+  }
+
+  // month stats
+  var monthEntries=[];
+  for(var kk in STATE.entries){if(kk.indexOf(viewY+"-"+String(viewM+1).padStart(2,"0"))===0)monthEntries.push(STATE.entries[kk]);}
+  var net=monthEntries.reduce(function(s,e){return s+e.pl;},0);
+  var wins=monthEntries.filter(function(e){return e.pl>0;}).length;
+  var traded=monthEntries.filter(function(e){return e.pl!==0;}).length;
+  var nm=document.getElementById("netMonth");
+  nm.textContent=monthEntries.length?fmtSigned(net):"—";
+  nm.className="big mono "+(net>0?"pos":net<0?"neg":"neu");
+  // all time
+  var all=0;for(var z in STATE.entries)all+=STATE.entries[z].pl;
+  document.getElementById("netAll").innerHTML=Object.keys(STATE.entries).length?
+    ("Net all-time: <span class='"+(all>0?"pos":all<0?"neg":"neu")+"'>"+fmtSigned(all)+"</span>"):"";
+
+  document.getElementById("sWin").textContent=traded?Math.round(wins/traded*100)+"%":"—";
+  document.getElementById("sDays").textContent=monthEntries.length||"—";
+  var best=monthEntries.length?Math.max.apply(null,monthEntries.map(function(e){return e.pl;})):null;
+  var worst=monthEntries.length?Math.min.apply(null,monthEntries.map(function(e){return e.pl;})):null;
+  document.getElementById("sBest").textContent=(best!==null&&best>0)?abbr(best):"—";
+  document.getElementById("sWorst").textContent=(worst!==null&&worst<0)?abbr(worst):"—";
+
+  drawSpark();
+}
+
+function drawSpark(){
+  var svg=document.getElementById("spark");
+  var days=new Date(viewY,viewM+1,0).getDate();
+  var cum=0, pts=[], any=false;
+  for(var d=1;d<=days;d++){
+    var ent=STATE.entries[key(viewY,viewM,d)];
+    if(ent){cum+=ent.pl;any=true;}
+    pts.push(cum);
+  }
+  if(!any){svg.innerHTML='<text x="150" y="32" text-anchor="middle" fill="#5a626d" font-size="11" font-family="monospace">belum ada data</text>';return;}
+  var min=Math.min(0,Math.min.apply(null,pts)), max=Math.max(0,Math.max.apply(null,pts));
+  var range=(max-min)||1, W=300,H=56,pad=4;
+  function X(i){return pad+i/(days-1)*(W-2*pad);}
+  function Y(v){return H-pad-(v-min)/range*(H-2*pad);}
+  var dline="";pts.forEach(function(v,i){dline+=(i?"L":"M")+X(i).toFixed(1)+","+Y(v).toFixed(1)+" ";});
+  var zeroY=Y(0).toFixed(1);
+  var last=pts[pts.length-1];
+  var col=last>=0?"#16c784":"#ea3943";
+  var area=dline+"L"+X(days-1).toFixed(1)+","+zeroY+" L"+X(0).toFixed(1)+","+zeroY+" Z";
+  svg.innerHTML=
+    '<line x1="0" y1="'+zeroY+'" x2="300" y2="'+zeroY+'" stroke="#2a313a" stroke-width="1"/>'+
+    '<path d="'+area+'" fill="'+col+'" opacity="0.12"/>'+
+    '<path d="'+dline+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round"/>';
+}
+
+/* ---------- bottom sheet ---------- */
+var curKey=null, curSide="win", curPlan=false;
+function openSheet(k){
+  curKey=k;
+  var parts=k.split("-"), dt=new Date(+parts[0],+parts[1]-1,+parts[2]);
+  var dow=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][dt.getDay()];
+  document.getElementById("sheetDate").textContent=dow+", "+(+parts[2])+" "+MONTHS[+parts[1]-1]+" "+parts[0];
+  var ent=STATE.entries[k];
+  if(ent){
+    document.getElementById("sheetTitle").textContent="Edit catatan";
+    curSide=ent.pl>=0?"win":"loss";
+    document.getElementById("amt").value=Math.abs(ent.pl);
+    document.getElementById("note").value=ent.note||"";
+    curPlan=!!ent.plan;
+    document.getElementById("btnDel").style.display="block";
+  }else{
+    document.getElementById("sheetTitle").textContent="Catat P/L";
+    curSide="win";document.getElementById("amt").value="";document.getElementById("note").value="";curPlan=false;
+    document.getElementById("btnDel").style.display="none";
+  }
+  setSide(curSide);
+  document.getElementById("planRow").classList.toggle("on",curPlan);
+  document.getElementById("scrim").classList.add("on");
+  document.getElementById("sheet").classList.add("on");
+  setTimeout(function(){document.getElementById("amt").focus();},250);
+}
+function closeSheet(){document.getElementById("scrim").classList.remove("on");document.getElementById("sheet").classList.remove("on");}
+function setSide(s){curSide=s;document.querySelectorAll("#seg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-side")===s);});}
+function togglePlan(){curPlan=!curPlan;document.getElementById("planRow").classList.toggle("on",curPlan);}
+function saveEntry(){
+  var v=parseFloat(document.getElementById("amt").value);
+  if(isNaN(v)||v<0){document.getElementById("amt").focus();return;}
+  var pl=curSide==="loss"?-Math.abs(v):Math.abs(v);
+  STATE.entries[curKey]={pl:pl,note:document.getElementById("note").value.trim(),plan:curPlan};
+  save();render();closeSheet();
+}
+function deleteEntry(){if(curKey&&STATE.entries[curKey]){delete STATE.entries[curKey];save();render();}closeSheet();}
+
+/* ---------- month nav & currency ---------- */
+function moveMonth(delta){viewM+=delta;if(viewM<0){viewM=11;viewY--;}if(viewM>11){viewM=0;viewY++;}render();}
+document.querySelectorAll("#curtoggle button").forEach(function(b){
+  b.addEventListener("click",function(){STATE.cur=b.getAttribute("data-cur");save();render();});
+});
+
+/* ---------- backup / restore / reset ---------- */
+function backup(){
+  var blob=new Blob([JSON.stringify(STATE,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="jurnal-trading-"+todayKey()+".json";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+}
+function restore(ev){
+  var f=ev.target.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){try{var p=JSON.parse(r.result);if(p.entries){STATE.entries=p.entries;if(p.cur)STATE.cur=p.cur;save();render();}}catch(e){alert("File tidak valid.");}};
+  r.readAsText(f);ev.target.value="";
+}
+function resetAll(){if(confirm("Hapus semua catatan jurnal? Disarankan Backup dulu.")){STATE.entries={};save();render();}}
+
+render();
+</script>
+</body>
+</html>
